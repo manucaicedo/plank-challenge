@@ -25,6 +25,9 @@ export default function RecordPlankPage() {
   const [loading, setLoading] = useState(true);
   const [alreadyRecorded, setAlreadyRecorded] = useState(false);
   const [showTimer, setShowTimer] = useState(false);
+  const [showManualInput, setShowManualInput] = useState(false);
+  const [manualMinutes, setManualMinutes] = useState('');
+  const [manualSeconds, setManualSeconds] = useState('');
   const [completed, setCompleted] = useState(false);
   const [recordedDuration, setRecordedDuration] = useState(0);
   const [error, setError] = useState('');
@@ -144,6 +147,39 @@ export default function RecordPlankPage() {
     }
 
     setShowTimer(true);
+  }
+
+  async function handleShowManualInput() {
+    if (!selectedChallenge) {
+      return setError('Please select a challenge');
+    }
+
+    // Check if already recorded today
+    const recorded = await checkAlreadyRecorded(selectedChallenge);
+    if (recorded) {
+      setAlreadyRecorded(true);
+      return;
+    }
+
+    setShowManualInput(true);
+  }
+
+  async function handleManualSubmit() {
+    const mins = parseInt(manualMinutes) || 0;
+    const secs = parseInt(manualSeconds) || 0;
+    const totalSeconds = mins * 60 + secs;
+
+    if (totalSeconds < 10) {
+      setError('Plank must be at least 10 seconds');
+      return;
+    }
+
+    if (totalSeconds > 3600) {
+      setError('Please enter a valid duration (max 60 minutes)');
+      return;
+    }
+
+    await handleTimerComplete(totalSeconds);
   }
 
   async function handleTimerComplete(duration: number) {
@@ -285,7 +321,7 @@ export default function RecordPlankPage() {
           )}
 
           <div className="bg-white rounded-lg shadow-lg p-6 md:p-8">
-            {!showTimer ? (
+            {!showTimer && !showManualInput ? (
               <div className="text-center">
                 {challenges.length > 1 && (
                   <div className="mb-8">
@@ -310,20 +346,91 @@ export default function RecordPlankPage() {
                 <div className="mb-8">
                   <div className="text-6xl mb-4">⏱️</div>
                   <p className="text-gray-600 mb-6">
-                    Ready to plank? Click start when you're in position.
-                  </p>
-                  <p className="text-sm text-gray-500 mb-8">
-                    You'll hear a 3-2-1 countdown before the timer starts.
+                    How would you like to record your plank?
                   </p>
                 </div>
 
-                <button
-                  onClick={handleStartTimer}
-                  disabled={!selectedChallenge}
-                  className="bg-blue-600 hover:bg-blue-700 text-white px-12 py-4 rounded-lg font-semibold text-xl transition disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  Start Timer
-                </button>
+                <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
+                  <button
+                    onClick={handleStartTimer}
+                    disabled={!selectedChallenge}
+                    className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-4 rounded-lg font-semibold text-lg transition disabled:opacity-50 disabled:cursor-not-allowed w-full sm:w-auto"
+                  >
+                    Use In-App Timer
+                  </button>
+                  <span className="text-gray-400">or</span>
+                  <button
+                    onClick={handleShowManualInput}
+                    disabled={!selectedChallenge}
+                    className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-8 py-4 rounded-lg font-semibold text-lg transition disabled:opacity-50 disabled:cursor-not-allowed border border-gray-300 w-full sm:w-auto"
+                  >
+                    Enter Time Manually
+                  </button>
+                </div>
+
+                <p className="text-sm text-gray-500 mt-6">
+                  Use manual entry if you timed your plank with an external timer.
+                </p>
+              </div>
+            ) : showManualInput ? (
+              <div className="text-center py-8">
+                {saving ? (
+                  <div>
+                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+                    <p className="text-gray-600">Saving your plank...</p>
+                  </div>
+                ) : (
+                  <>
+                    <h2 className="text-2xl font-bold text-gray-900 mb-6">Enter Your Plank Time</h2>
+                    <div className="flex items-center justify-center gap-4 mb-8">
+                      <div>
+                        <input
+                          type="number"
+                          min="0"
+                          max="60"
+                          placeholder="0"
+                          value={manualMinutes}
+                          onChange={(e) => setManualMinutes(e.target.value)}
+                          className="w-20 text-center text-4xl font-bold border-2 border-gray-300 rounded-lg py-3 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        />
+                        <p className="text-sm text-gray-500 mt-1">minutes</p>
+                      </div>
+                      <span className="text-4xl font-bold text-gray-400">:</span>
+                      <div>
+                        <input
+                          type="number"
+                          min="0"
+                          max="59"
+                          placeholder="0"
+                          value={manualSeconds}
+                          onChange={(e) => setManualSeconds(e.target.value)}
+                          className="w-20 text-center text-4xl font-bold border-2 border-gray-300 rounded-lg py-3 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        />
+                        <p className="text-sm text-gray-500 mt-1">seconds</p>
+                      </div>
+                    </div>
+                    <p className="text-sm text-gray-500 mb-6">Minimum 10 seconds required</p>
+                    <div className="flex flex-col sm:flex-row gap-4 justify-center">
+                      <button
+                        onClick={() => {
+                          setShowManualInput(false);
+                          setManualMinutes('');
+                          setManualSeconds('');
+                          setError('');
+                        }}
+                        className="bg-gray-200 hover:bg-gray-300 text-gray-700 px-8 py-3 rounded-lg font-semibold transition"
+                      >
+                        Back
+                      </button>
+                      <button
+                        onClick={handleManualSubmit}
+                        className="bg-green-600 hover:bg-green-700 text-white px-8 py-3 rounded-lg font-semibold transition"
+                      >
+                        Save Plank
+                      </button>
+                    </div>
+                  </>
+                )}
               </div>
             ) : (
               <div className="py-12">
